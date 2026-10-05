@@ -392,12 +392,12 @@ function startMiniPlayerStatePolling() {
       if (mainWindow.webContents.isDestroyed()) return;
       const state = await mainWindow.webContents.executeJavaScript(`
         (() => {
-          const playPauseBtn = document.querySelector("#play-pause-button");
-          const likeBtn = document.querySelector("#button-shape-like > button");
-          const dislikeBtn = document.querySelector("#button-shape-dislike > button");
-          const timeInfo = document.querySelector(".time-info");
-          const title = document.querySelector(".middle-controls .title");
-          const byline = document.querySelector(".middle-controls .byline");
+          const playPauseBtn = document.querySelector("#play-pause-button") || document.querySelector("div.ytmusicPlayerControlsControlButton.ytmusicPlayerControlsPlayPauseButton > button");
+          const likeBtn = document.querySelector("#button-shape-like > button") || document.querySelector("like-button-view-model > toggle-button-view-model > button-view-model > button");
+          const dislikeBtn = document.querySelector("#button-shape-dislike > button") || document.querySelector("dislike-button-view-model > toggle-button-view-model > button-view-model > button");
+          const timeInfo = document.querySelector(".time-info") || document.querySelector("div.ytMusicMiniPlayerTimeInfo");
+          const title = document.querySelector(".middle-controls .title") || document.querySelector("div.ytmusicTrackInfoTitle > span");
+          const byline = document.querySelector(".middle-controls .byline") || document.querySelector("div.ytmusicTrackInfoByline > span > span > a:nth-child(1)");
 
           const thumbnailImg =
             document.querySelector("ytmusic-player-bar img#thumbnail") ||
@@ -413,7 +413,7 @@ function startMiniPlayerStatePolling() {
 
           const thumbnailSrc = getImgSrc(thumbnailImg);
 
-          const progress = document.querySelector("#progress-bar");
+          const progress = document.querySelector("#progress-bar") || document.querySelector("div.ytMusicMiniPlayerProgressBarWrapper > input");
           const buffering = document.querySelector("#buffering-spinner");
           
           const getIconLabel = (btn) => {
@@ -494,7 +494,7 @@ ipcMain.on('window-drag-start', (event) => {
     } catch (e) {
       console.error("Error dragging the window:", e);
     }
-  }, 15);
+  }, 60);
 });
 
 ipcMain.on('window-drag-stop', () => {
@@ -762,30 +762,30 @@ ipcMain.on("player-control", (event, data) => {
   switch (action) {
     case "play-pause":
       script =
-        '{ const btn = document.querySelector("#play-pause-button"); if (btn) btn.click(); }';
+        '{ const btn = document.querySelector("#play-pause-button") || document.querySelector("div.ytmusicPlayerControlsControlButton.ytmusicPlayerControlsPlayPauseButton > button"); if (btn) btn.click(); }';
       break;
     case "previous":
       script =
-        '{ const btn = document.querySelector(".previous-button"); if (btn) btn.click(); }';
+        '{ const btn = document.querySelector(".previous-button") || document.querySelector("div.ytmusicPlayerControlsControlButton.ytmusicPlayerControlsPreviousButton > button"); if (btn) btn.click(); }';
       break;
     case "next":
       script =
-        '{ const btn = document.querySelector(".next-button"); if (btn) btn.click(); }';
+        '{ const btn = document.querySelector(".next-button") || document.querySelector("div.ytmusicPlayerControlsControlButton.ytmusicPlayerControlsNextButton > button"); if (btn) btn.click(); }';
       break;
     case "like":
       script =
-        '{ const btn = document.querySelector("#button-shape-like > button"); if (btn) btn.click(); }';
+        '{ const btn = document.querySelector("#button-shape-like > button") || document.querySelector("like-button-view-model > toggle-button-view-model > button-view-model > button"); if (btn) btn.click(); }';
       break;
     case "dislike":
       script =
-        '{ const btn = document.querySelector("#button-shape-dislike > button"); if (btn) btn.click(); }';
+        '{ const btn = document.querySelector("#button-shape-dislike > button") || document.querySelector("dislike-button-view-model > toggle-button-view-model > button-view-model > button"); if (btn) btn.click(); }';
       break;
     case "seek":
       if (typeof data.value !== "undefined") {
         const rawValue = data.value;
         script = `
           {
-            const progressBar = document.querySelector("#progress-bar");
+            const progressBar = document.querySelector("#progress-bar") || document.querySelector("div.ytMusicMiniPlayerProgressBarWrapper > input");
             const rawValue = ${JSON.stringify(rawValue)};
             const value = Number(rawValue);
             if (progressBar && Number.isFinite(value)) {
@@ -1268,8 +1268,9 @@ async function createWindow() {
             // Execute script to get current time in seconds
             const currentTimeValue = await mainWindow.webContents
               .executeJavaScript(`
-                // Get the 'value' attribute of the progress bar slider, which is the time in seconds
-                document.querySelector('#progress-bar > #sliderContainer > div > #sliderBar')?.getAttribute('value');
+                var progress = document.querySelector('#progress-bar > #sliderContainer > div > #sliderBar')
+                  || document.querySelector("div.ytMusicMiniPlayerProgressBarWrapper > input");
+                progress?.getAttribute('value') || progress?.value;
             `);
 
             // Convert the value to an integer
@@ -1461,6 +1462,43 @@ async function createWindow() {
 }
 
 handleStartupSettings();
+
+setInterval(async () => {
+  if (!mainWindow || mainWindow.isDestroyed() || !openLastSong) return;
+
+  try {
+    let currentUrl = mainWindow.webContents.getURL();
+
+    if (currentUrl.includes("music.youtube.com/watch")) {
+      
+      if (resumePlayback) {
+        const currentTimeValue = await mainWindow.webContents.executeJavaScript(`
+          var progress = document.querySelector('#progress-bar > #sliderContainer > div > #sliderBar')
+            || document.querySelector("div.ytMusicMiniPlayerProgressBarWrapper > input");
+          progress?.getAttribute('value') || progress?.value;
+        `);
+        
+        const timeInSeconds = parseInt(currentTimeValue, 10);
+        
+        if (!isNaN(timeInSeconds) && timeInSeconds > 0) {
+          try {
+            const urlObject = new URL(currentUrl);
+            urlObject.searchParams.set("t", timeInSeconds);
+            currentUrl = urlObject.toString();
+          } catch (e) {
+            console.log("Error modificando la URL con el parámetro de tiempo:", e.message);
+          }
+        }
+      }
+
+      lastUrl = currentUrl;
+      await saveConfig();
+      console.log(`[Auto-save] Canción guardada: ${lastUrl}`);
+    }
+  } catch (error) {
+    console.error("Error en el autoguardado de la canción:", error);
+  }
+}, 120000);
 
 // Updater event handlers
 autoUpdater.on("checking-for-update", () => {
