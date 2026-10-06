@@ -16,5 +16,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
   setCustomTheme: (theme) => ipcRenderer.send('set-mini-player-custom-theme', theme),
   onCustomThemeUpdated: (callback) => ipcRenderer.on('custom-theme-updated', (event, theme) => callback(theme)),
   dragStart: (offset) => ipcRenderer.send('window-drag-start', offset),
-  dragStop: () => ipcRenderer.send('window-drag-stop')
+  dragStop: () => ipcRenderer.send('window-drag-stop'),
+  closeWindow: () => ipcRenderer.send('close-mini-player-settings'),
 });
