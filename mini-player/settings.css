@@ -171,12 +171,20 @@ body::before {
   border: 1px solid rgba(255, 255, 255, 0.15);
 }
 
-.swatch.midnight {
+.swatch.dark {
   background: #000;
 }
 
 .swatch.blur {
   background: linear-gradient(135deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.05));
+}
+
+.swatch.light {
+  background: #f4f4f5;
+}
+
+.swatch.custom {
+  background: conic-gradient(#ff5858, #f59e0b, #10b981, #38bdf8, #c084fc, #ff5858);
 }
 
 /* Toggle row */

@@ -20,7 +20,10 @@ body {
     overflow: hidden;
     height: 100vh;
     transition: background-color 0.3s ease;
+    -webkit-app-region: no-drag;
 }
+
+
 
 body.dark {
     --bg-color: #000000;
@@ -62,8 +65,7 @@ body.custom {
     --shadow-color: rgba(0, 0, 0, 0.4);
 }
 
-body.custom #mini-player-container::before,
-body.custom .panel::before {
+body.custom #mini-player-container::before {
     content: "";
     position: absolute;
     inset: 0;
@@ -74,27 +76,25 @@ body.custom .panel::before {
     transform: scale(1.15);
     opacity: var(--custom-opacity, 0.28);
     z-index: -1;
+    pointer-events: none;
 }
 
-body.custom #mini-player-container::after,
-body.custom .panel::after {
+body.custom #mini-player-container::after {
     content: "";
     position: absolute;
     inset: 0;
     background: var(--bg-color);
     opacity: var(--custom-bg-opacity, 0.55);
     z-index: -2;
+    pointer-events: none;
 }
 
-body.custom #mini-player-container,
-body.custom .panel {
-    position: relative;
+body.custom #mini-player-container {
     z-index: 1;
     overflow: hidden;
 }
 
-body.custom #mini-player-container>*,
-body.custom .panel>* {
+body.custom #mini-player-container > * {
     position: relative;
     z-index: 2;
 }
@@ -107,6 +107,7 @@ body.custom .panel>* {
     box-sizing: border-box;
     justify-content: space-between;
     position: relative;
+    -webkit-app-region: no-drag;
 }
 
 body.blur #mini-player-container::before,
@@ -121,6 +122,7 @@ body.light #mini-player-container::before {
     transform: scale(1.15);
     opacity: 0.28;
     z-index: 0;
+    pointer-events: none;
 }
 
 body.blur #mini-player-container::after,
@@ -130,10 +132,11 @@ body.light #mini-player-container::after {
     inset: 0;
     background: var(--bg-color);
     z-index: 0;
+    pointer-events: none;
 }
 
-body.blur #mini-player-container>*,
-body.light #mini-player-container>* {
+body.blur #mini-player-container > *,
+body.light #mini-player-container > * {
     position: relative;
     z-index: 1;
 }
@@ -153,6 +156,8 @@ body.light #mini-player-container>* {
     cursor: pointer;
     transition: all 0.2s;
     margin: 5px 0;
+    /* Adds clickable area around the 4px track */
+    -webkit-app-region: no-drag;
 }
 
 
@@ -195,6 +200,7 @@ body.light #mini-player-container>* {
     gap: 8px;
     flex: 1;
     min-width: 0;
+    -webkit-app-region: drag;
 }
 
 #thumbnail {
@@ -262,7 +268,23 @@ body.light #mini-player-container>* {
 
 #top-controls {
     display: flex;
-    gap: 4px;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+}
+
+#top-controls .top-btn {
+    opacity: 0.65;
+    padding: 2px;
+}
+
+#top-controls .top-btn:hover {
+    opacity: 1;
+}
+
+#top-controls .top-btn svg {
+    width: 15px;
+    height: 15px;
 }
 
 /* Base style for all buttons */
@@ -276,6 +298,7 @@ body.light #mini-player-container>* {
     display: flex;
     align-items: center;
     justify-content: center;
+    -webkit-app-region: no-drag;
 }
 
 
@@ -295,6 +318,11 @@ body.light #mini-player-container>* {
 .control-btn svg {
     width: 20px;
     height: 20px;
+    pointer-events: none;
+}
+
+.control-btn svg * {
+    pointer-events: none;
 }
 
 #play-pause-btn svg {
@@ -302,10 +330,24 @@ body.light #mini-player-container>* {
     height: 24px;
 }
 
-/* Settings button removed; keep maximize icon sizing */
-#maximize-btn svg {
-    width: 16px;
-    height: 16px;
+/* Drag handle */
+#drag-btn {
+    -webkit-app-region: no-drag;
+    cursor: grab;
+}
+
+#drag-btn:active,
+body.is-dragging #drag-btn {
+    cursor: grabbing;
+    opacity: 1;
+}
+
+body.is-dragging {
+    cursor: grabbing;
+}
+
+body.is-dragging #drag-btn {
+    fill: var(--accent-color);
 }
 
 /* Spinner style */

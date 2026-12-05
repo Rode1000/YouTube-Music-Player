@@ -7,6 +7,7 @@ const nextBtn = document.getElementById('next-btn');
 const likeBtn = document.getElementById('like-btn');
 const dislikeBtn = document.getElementById('dislike-btn');
 const maximizeBtn = document.getElementById('maximize-btn');
+const dragBtn = document.getElementById('drag-btn');
 
 const playIcon = document.getElementById('play-icon');
 const pauseIcon = document.getElementById('pause-icon');
@@ -23,7 +24,7 @@ let isUserSeeking = false;
 async function applyTranslations() {
     try {
         const translations = await window.electronAPI.getTranslations([
-            'previous', 'play_pause', 'next', 'like', 'dislike', 'expand'
+            'previous', 'play_pause', 'next', 'like', 'dislike', 'expand', 'move'
         ]);
 
         prevBtn.title = translations['previous'];
@@ -32,6 +33,10 @@ async function applyTranslations() {
         likeBtn.title = translations['like'];
         dislikeBtn.title = translations['dislike'];
         maximizeBtn.title = translations['expand'];
+        if (dragBtn) {
+            dragBtn.title = translations['move'];
+            dragBtn.setAttribute('aria-label', translations['move']);
+        }
     } catch (error) {
         console.error('Error applying translations:', error);
     }
@@ -46,11 +51,7 @@ async function initTheme() {
         window.electronAPI.setTheme(resolvedTheme);
     }
 
-    document.body.className = resolvedTheme;
-    if (resolvedTheme === 'custom') {
-        const customTheme = await window.electronAPI.getCustomTheme();
-        applyCustomTheme(customTheme);
-    }
+    await applyThemeClass(resolvedTheme);
 }
 
 function applyCustomTheme(theme) {
@@ -73,6 +74,11 @@ function applyCustomTheme(theme) {
     }
 }
 
+function clearCustomTheme() {
+    document.body.style.removeProperty('--surface-color');
+    document.body.style.removeProperty('--border-color');
+}
+
 function isColorLight(color) {
     if (!color) return false;
     const hex = color.replace('#', '');
@@ -83,21 +89,99 @@ function isColorLight(color) {
     return brightness > 155;
 }
 
+async function applyThemeClass(theme) {
+    document.body.className = theme;
+    if (theme === 'custom') {
+        applyCustomTheme(await window.electronAPI.getCustomTheme());
+    } else {
+        clearCustomTheme();
+    }
+    if (progressBar) updateBarBackground(progressBar.value, progressBar.max);
+}
+
 // Variable to simulate play/pause state
 let isPlaying = false;
+let lastRatingActionTime = 0;
+const RATING_COOLDOWN_MS = 400;
 
 // Send an action to the main process (main.js)
 function sendAction(action) {
     window.electronAPI.sendControl(action);
 }
 
+function handleLikeClick() {
+    const now = Date.now();
+    if (now - lastRatingActionTime < RATING_COOLDOWN_MS) return;
+    lastRatingActionTime = now;
+
+    const isCurrentlyLiked = !likeBtn.classList.contains('disabled');
+    likeBtn.classList.toggle('disabled', isCurrentlyLiked);
+    if (!isCurrentlyLiked) {
+        dislikeBtn.classList.add('disabled');
+    }
+
+    sendAction('like');
+}
+
+function handleDislikeClick() {
+    const now = Date.now();
+    if (now - lastRatingActionTime < RATING_COOLDOWN_MS) return;
+    lastRatingActionTime = now;
+
+    const isCurrentlyDisliked = !dislikeBtn.classList.contains('disabled');
+    dislikeBtn.classList.toggle('disabled', isCurrentlyDisliked);
+    if (!isCurrentlyDisliked) {
+        likeBtn.classList.add('disabled');
+    }
+
+    sendAction('dislike');
+}
+
 // Event listeners
-prevBtn.addEventListener('click', () => sendAction('previous'));
+prevBtn.addEventListener('click', () => {
+    lastRatingActionTime = 0;
+    sendAction('previous');
+});
 playPauseBtn.addEventListener('click', () => sendAction('play-pause'));
-nextBtn.addEventListener('click', () => sendAction('next'));
-likeBtn.addEventListener('click', () => sendAction('like'));
-dislikeBtn.addEventListener('click', () => sendAction('dislike'));
+nextBtn.addEventListener('click', () => {
+    lastRatingActionTime = 0;
+    sendAction('next');
+});
+likeBtn.addEventListener('click', handleLikeClick);
+dislikeBtn.addEventListener('click', handleDislikeClick);
 maximizeBtn.addEventListener('click', () => sendAction('maximize'));
+
+// Hold the move button and drag to reposition the window
+if (dragBtn) {
+    let isDragging = false;
+
+    const stopDrag = () => {
+        if (!isDragging) return;
+        isDragging = false;
+        document.body.classList.remove('is-dragging');
+        window.electronAPI.endDrag();
+        window.removeEventListener('pointermove', onDragMove);
+        window.removeEventListener('pointerup', stopDrag);
+        window.removeEventListener('pointercancel', stopDrag);
+    };
+
+    const onDragMove = () => {
+        if (!isDragging) return;
+        window.electronAPI.moveDrag();
+    };
+
+    dragBtn.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        isDragging = true;
+        document.body.classList.add('is-dragging');
+        dragBtn.setPointerCapture(e.pointerId);
+        window.electronAPI.startDrag();
+        window.addEventListener('pointermove', onDragMove);
+        window.addEventListener('pointerup', stopDrag);
+        window.addEventListener('pointercancel', stopDrag);
+    });
+}
 
 // Helper to update progress bar background
 const updateBarBackground = (value, max) => {
@@ -134,25 +218,15 @@ document.body.addEventListener('dblclick', (e) => {
 });
 
 // Listen for theme changes from properties
-window.electronAPI.onThemeChanged(async (theme) => {
-    document.body.className = theme;
-    if (theme === 'custom') {
-        const customTheme = await window.electronAPI.getCustomTheme();
-        applyCustomTheme(customTheme);
-    }
-    // Re-update progress bar background to use new theme variables
-    if (progressBar) {
-        updateBarBackground(progressBar.value, progressBar.max);
-    }
+window.electronAPI.onThemeChanged((theme) => {
+    applyThemeClass(theme);
 });
 
 window.electronAPI.onCustomThemeUpdated((theme) => {
     if (document.body.classList.contains('custom')) {
         applyCustomTheme(theme);
     }
-    if (progressBar) {
-        updateBarBackground(progressBar.value, progressBar.max);
-    }
+    if (progressBar) updateBarBackground(progressBar.value, progressBar.max);
 });
 
 applyTranslations();
@@ -171,8 +245,8 @@ window.electronAPI.onStateUpdate((state) => {
     dislikeBtn.classList.toggle('disabled', !state.isDisliked);
 
     // Update song info
-    const safeTitle = state.title || 'No song playing';
-    titleEl.textContent = safeTitle;
+    const songTitle = state.title || 'No song playing';
+    titleEl.textContent = songTitle;
     artistEl.textContent = state.artist || '';
     timeInfoEl.textContent = state.timeInfo || '--:-- / --:--';
 
@@ -181,7 +255,7 @@ window.electronAPI.onStateUpdate((state) => {
         thumbnailEl.classList.toggle('hidden', !src);
         if (src) {
             if (thumbnailEl.src !== src) thumbnailEl.src = src;
-            thumbnailEl.alt = safeTitle;
+            thumbnailEl.alt = songTitle;
         } else {
             thumbnailEl.removeAttribute('src');
             thumbnailEl.alt = '';
@@ -204,25 +278,4 @@ window.electronAPI.onStateUpdate((state) => {
 
     // Update buffering state
     bufferingEl.classList.toggle('hidden', !state.isBuffering);
-});
-
-document.addEventListener('mousedown', (e) => {
-    if (e.target.closest('button, input, #progress-bar-container, .control-btn, svg, path, img')) {
-        return;
-    }
-    
-    if (e.button === 0) {
-        window.electronAPI.dragStart({ 
-            offsetX: e.clientX, 
-            offsetY: e.clientY 
-        });
-    }
-});
-
-window.addEventListener('mouseup', () => {
-    window.electronAPI.dragStop();
-});
-
-window.addEventListener('mouseleave', () => {
-    window.electronAPI.dragStop();
 });
