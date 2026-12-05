@@ -30,7 +30,6 @@ const openLastSongEl = document.getElementById('open-last-song');
 const resumePlayEl = document.getElementById('resume-playback');
 const minToTrayEl = document.getElementById('minimize-to-tray');
 const mpOnMinimizeEl = document.getElementById('miniplayer-on-minimize');
-const discordRpcEl = document.getElementById('discord-rpc');
 const resumeRow = document.getElementById('resume-row');
 const mpMinimizeRow = document.getElementById('miniplayer-on-minimize-row');
 
@@ -47,11 +46,10 @@ async function autoSaveAppSettings() {
     resumePlayback: resumePlayEl.checked,
     minimizeToTray: minToTrayEl.checked,
     openMiniPlayerOnMinimize: mpOnMinimizeEl.checked,
-    discordRpcEnabled: discordRpcEl ? discordRpcEl.checked : true,
   });
 }
 
-[startWithSystem, openLastSongEl, resumePlayEl, minToTrayEl, mpOnMinimizeEl, discordRpcEl].forEach(el => {
+[startWithSystem, openLastSongEl, resumePlayEl, minToTrayEl, mpOnMinimizeEl].forEach(el => {
   if (el) el.addEventListener('change', autoSaveAppSettings);
 });
 
@@ -62,9 +60,6 @@ async function loadAppSettings() {
   resumePlayEl.checked = s.resumePlayback;
   minToTrayEl.checked = s.minimizeToTray;
   mpOnMinimizeEl.checked = s.openMiniPlayerOnMinimize;
-  if (discordRpcEl) {
-    discordRpcEl.checked = s.discordRpcEnabled !== false;
-  }
   syncSubToggles();
 }
 
@@ -279,244 +274,6 @@ document.getElementById('always-on-top').addEventListener('change', e => {
   api.setMiniPlayerAlwaysOnTop(e.target.checked);
 });
 
-// Listen along tab
-function switchLaTab(tab) {
-  document.getElementById('la-tab-join').classList.toggle('active', tab === 'join');
-  document.getElementById('la-tab-host').classList.toggle('active', tab === 'host');
-  document.getElementById('la-pane-join').style.display = tab === 'join' ? '' : 'none';
-  document.getElementById('la-pane-host').style.display = tab === 'host' ? '' : 'none';
-}
-
-document.getElementById('la-tab-join').addEventListener('click', () => switchLaTab('join'));
-document.getElementById('la-tab-host').addEventListener('click', () => switchLaTab('host'));
-
-function setLaStatus(msg) { document.getElementById('la-status-msg').textContent = msg; }
-
-function showLaActive(state) {
-  const isActive = state && state.isActive;
-  document.getElementById('la-inactive-view').style.display = isActive ? 'none' : '';
-  document.getElementById('la-active-view').style.display = isActive ? '' : 'none';
-  if (isActive) {
-    document.getElementById('la-role-label').textContent = state.isHost ? 'You are hosting' : 'You have joined';
-    document.getElementById('la-party-code-display').textContent = state.partyId || '------';
-    document.getElementById('la-stop-btn').textContent = state.isHost ? 'Stop Party' : 'Leave Party';
-  }
-}
-
-function getDisplayName() { return document.getElementById('la-display-name').value.trim(); }
-
-function validateLaName() {
-  const name = getDisplayName();
-  const joinBtn = document.getElementById('la-join-btn');
-  const hostBtn = document.getElementById('la-host-btn');
-  const hint = document.getElementById('la-name-hint');
-  const nameInput = document.getElementById('la-display-name');
-
-  if (name.length < 3) {
-    if (joinBtn) joinBtn.disabled = true;
-    if (hostBtn) hostBtn.disabled = true;
-    if (hint) {
-      hint.textContent = name.length === 0
-        ? 'Name must be at least 3 characters.'
-        : `Name too short (${name.length}/3 characters min).`;
-      hint.style.color = name.length === 0 ? 'var(--text-muted)' : 'var(--danger)';
-    }
-    return false;
-  } else {
-    if (joinBtn) joinBtn.disabled = false;
-    if (hostBtn) hostBtn.disabled = false;
-    if (nameInput) nameInput.classList.remove('input-error');
-    if (hint) {
-      hint.textContent = '';
-    }
-    return true;
-  }
-}
-
-document.getElementById('la-display-name').addEventListener('input', () => {
-  const name = getDisplayName();
-  api.laSaveConfig({ hostName: name });
-  validateLaName();
-});
-
-async function loadLaState() {
-  const [state, cfg] = await Promise.all([api.laGetState(), api.laGetConfig()]);
-  if (cfg.hostName) document.getElementById('la-display-name').value = cfg.hostName;
-  document.getElementById('la-auto-host').checked = !!cfg.autoHost && ((cfg.hostName || '').trim().length >= 3);
-  validateLaName();
-  showLaActive(state);
-}
-
-api.onLaStateChange(state => showLaActive(state));
-
-document.getElementById('la-join-btn').addEventListener('click', async () => {
-  const name = getDisplayName();
-  if (name.length < 3) {
-    const nameInput = document.getElementById('la-display-name');
-    nameInput.classList.add('input-error');
-    nameInput.focus();
-    const hint = document.getElementById('la-name-hint');
-    if (hint) {
-      hint.textContent = 'Display name must be at least 3 characters.';
-      hint.style.color = 'var(--danger)';
-    }
-    setLaStatus('Display name must be at least 3 characters.');
-    return;
-  }
-  const code = document.getElementById('join-code').value.trim().toUpperCase();
-  if (!code) { setLaStatus('Please enter a party code.'); return; }
-  setLaStatus('Joining…');
-  try {
-    api.laSaveConfig({ hostName: name });
-    const result = await api.laJoinParty(code, name);
-    if (result && result.partyId) { setLaStatus(''); showLaActive({ isActive: true, isHost: false, partyId: result.partyId }); }
-    else setLaStatus('Could not join. Check the code and try again.');
-  } catch (e) { setLaStatus('Error: ' + e.message); }
-});
-
-function extractPartyCode(raw) {
-  if (!raw || typeof raw !== 'string') return '';
-  const trimmed = raw.trim();
-
-  // 1. Full URL with /party/CODE
-  const urlMatch = trimmed.match(/\/party\/([a-zA-Z0-9]{4,8})/i);
-  if (urlMatch) return urlMatch[1].toUpperCase();
-
-  // 2. Prefix like "Code: ABC123" or "party: ABC123"
-  const prefixMatch = trimmed.match(/(?:code|party|id)[\s:#=-]+([a-zA-Z0-9]{4,8})/i);
-  if (prefixMatch) return prefixMatch[1].toUpperCase();
-
-  // 3. Direct clean code (spaces, hyphens, hashes stripped)
-  const stripped = trimmed.replace(/[\s\-_#]/g, '');
-  if (/^[a-zA-Z0-9]{3,8}$/.test(stripped)) {
-    return stripped.slice(0, 6).toUpperCase();
-  }
-
-  // 4. Standalone 6-character word
-  const wordMatch = trimmed.match(/\b([a-zA-Z0-9]{6})\b/);
-  if (wordMatch) return wordMatch[1].toUpperCase();
-
-  // 5. Fallback: strip non-alphanumeric and take first 6
-  return stripped.replace(/[^a-zA-Z0-9]/g, '').slice(0, 6).toUpperCase();
-}
-
-async function getClipboardText() {
-  let text = '';
-  try {
-    if (api && typeof api.laReadClipboard === 'function') {
-      text = await api.laReadClipboard();
-    }
-  } catch (e) {
-    console.warn('IPC clipboard read failed:', e);
-  }
-  if (!text) {
-    try {
-      if (navigator.clipboard && typeof navigator.clipboard.readText === 'function') {
-        text = await navigator.clipboard.readText();
-      }
-    } catch (e) {
-      console.warn('navigator.clipboard read failed:', e);
-    }
-  }
-  return (text || '').trim();
-}
-
-const pasteBtn = document.getElementById('paste-btn');
-const joinCodeInput = document.getElementById('join-code');
-
-joinCodeInput.addEventListener('paste', (e) => {
-  const pasted = (e.clipboardData || window.clipboardData)?.getData('text');
-  if (pasted) {
-    const extracted = extractPartyCode(pasted);
-    if (extracted) {
-      e.preventDefault();
-      joinCodeInput.value = extracted;
-    }
-  }
-});
-
-pasteBtn.addEventListener('click', async () => {
-  const originalText = pasteBtn.textContent;
-  try {
-    const raw = await getClipboardText();
-    const code = extractPartyCode(raw);
-    if (code) {
-      joinCodeInput.value = code;
-      joinCodeInput.focus();
-      pasteBtn.textContent = 'Pasted!';
-      setTimeout(() => { pasteBtn.textContent = originalText; }, 1200);
-      setLaStatus('');
-    } else {
-      pasteBtn.textContent = 'Empty';
-      setLaStatus(raw ? 'No valid party code found in clipboard.' : 'Clipboard is empty.');
-      setTimeout(() => { pasteBtn.textContent = originalText; }, 1200);
-    }
-  } catch (e) {
-    setLaStatus('Could not read clipboard.');
-  }
-});
-
-document.getElementById('la-host-btn').addEventListener('click', async () => {
-  const name = getDisplayName();
-  if (name.length < 3) {
-    const nameInput = document.getElementById('la-display-name');
-    nameInput.classList.add('input-error');
-    nameInput.focus();
-    const hint = document.getElementById('la-name-hint');
-    if (hint) {
-      hint.textContent = 'Display name must be at least 3 characters.';
-      hint.style.color = 'var(--danger)';
-    }
-    setLaStatus('Display name must be at least 3 characters.');
-    return;
-  }
-  setLaStatus('Creating party…');
-  try {
-    api.laSaveConfig({ hostName: name, autoHost: document.getElementById('la-auto-host').checked });
-    const result = await api.laCreateParty(name);
-    if (result && result.partyId) { setLaStatus(''); showLaActive({ isActive: true, isHost: true, partyId: result.partyId }); }
-    else setLaStatus('Could not create party. Try again.');
-  } catch (e) { setLaStatus('Error: ' + e.message); }
-});
-
-document.getElementById('la-auto-host').addEventListener('change', e => {
-  const name = getDisplayName();
-  if (e.target.checked && name.length < 3) {
-    e.target.checked = false;
-    const nameInput = document.getElementById('la-display-name');
-    nameInput.classList.add('input-error');
-    nameInput.focus();
-    const hint = document.getElementById('la-name-hint');
-    if (hint) {
-      hint.textContent = 'Name must be at least 3 characters before enabling auto-host.';
-      hint.style.color = 'var(--danger)';
-    }
-    setLaStatus('Display name must be at least 3 characters.');
-    return;
-  }
-  api.laSaveConfig({ autoHost: e.target.checked, hostName: name });
-});
-
-document.getElementById('la-copy-code-btn').addEventListener('click', () => {
-  const code = document.getElementById('la-party-code-display').textContent;
-  api.laCopyText(code);
-  document.getElementById('la-copy-code-btn').textContent = 'Copied!';
-  setTimeout(() => { document.getElementById('la-copy-code-btn').textContent = 'Copy Code'; }, 1500);
-});
-
-document.getElementById('la-open-page-btn').addEventListener('click', () => {
-  const code = document.getElementById('la-party-code-display').textContent;
-  api.laOpenPartyPage(code);
-});
-
-document.getElementById('la-stop-btn').addEventListener('click', async () => {
-  const state = await api.laGetState();
-  if (state && state.isHost) await api.laCloseParty();
-  else await api.laLeaveParty();
-  showLaActive({ isActive: false });
-  setLaStatus('');
-});
-
 // About tab
 async function loadAbout() {
   const info = await api.getAboutInfo();
@@ -549,7 +306,6 @@ document.getElementById('check-updates-btn').addEventListener('click', async () 
     loadAppSettings(),
     loadFilters(),
     loadMiniPlayer(),
-    loadLaState(),
     loadAbout(),
     updateAdblockStatus(),
   ]);

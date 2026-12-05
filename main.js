@@ -1,4 +1,3 @@
-require("dotenv").config({ path: require("path").join(__dirname, ".env") });
 const {
   app,
   BrowserWindow,
@@ -8,7 +7,6 @@ const {
   shell,
   dialog,
   screen,
-  clipboard,
   ipcMain,
 } = require("electron");
 
@@ -27,20 +25,6 @@ const {
   resetAdblockStats: resetAdblockStatsExternal,
 } = require("./adblock/filters");
 const { injectVideoAdSkipper } = require("./adblock/videoAdSkipper");
-const {
-  initDiscordRpc,
-  setDiscordRpcEnabled,
-} = require("./integrations/discordRpc");
-const {
-  initListenAlong,
-  createParty,
-  closeParty,
-  joinParty,
-  leaveParty,
-  getListenAlongState,
-  DEFAULT_SERVER_URL,
-  normalizeName,
-} = require("./listen-along/listenAlong");
 
 const {
   captureCurrentSongState,
@@ -74,12 +58,7 @@ let openLastSong = false;
 let resumePlayback = false;
 let lastUrl = "https://music.youtube.com";
 let mainWindowBounds = { x: undefined, y: undefined, width: 1200, height: 800 };
-let discordRpcEnabled = true;
 
-// Listen Along
-let listenAlongServerUrl = DEFAULT_SERVER_URL;
-let listenAlongHostName = "";
-let listenAlongAutoHost = false;
 
 function ensureWindowIsVisible(bounds, defaultBounds) {
   if (bounds.x === undefined || bounds.y === undefined) return defaultBounds;
@@ -163,7 +142,6 @@ async function loadConfig() {
       ? config.lastUrl || "https://music.youtube.com"
       : "https://music.youtube.com";
     resumePlayback = config.resumePlayback || false;
-    discordRpcEnabled = config.discordRpcEnabled !== undefined ? !!config.discordRpcEnabled : true;
     mainWindowBounds = config.mainWindowBounds || {
       x: undefined,
       y: undefined,
@@ -172,15 +150,9 @@ async function loadConfig() {
     };
     applyMiniPlayerConfig(config);
 
-    // Listen Along config
-    listenAlongServerUrl = config.listenAlongServerUrl || DEFAULT_SERVER_URL;
-    listenAlongHostName = normalizeName(config.listenAlongHostName);
-    listenAlongAutoHost = !!config.listenAlongAutoHost;
-    require("./listen-along/listenAlong").setAutoHost(listenAlongAutoHost, listenAlongHostName);
-
     const miniConfig = getMiniPlayerConfig();
     console.log(
-      `Config loaded - Minimize to tray: ${minimizeToTray}, Video ad skipper: ${videoAdSkipperEnabled}, Video ad skip speed: ${VideoAdSkipSpeed}, Last URL: ${lastUrl}, Open last song: ${openLastSong}, Resume playback: ${resumePlayback}, Mini-player bounds: ${JSON.stringify(miniConfig.miniPlayerBounds)}, Main window bounds: ${JSON.stringify(mainWindowBounds)}, Mini-player theme: ${miniConfig.miniPlayerTheme}, Listen along auto-host: ${listenAlongAutoHost}`,
+      `Config loaded - Minimize to tray: ${minimizeToTray}, Video ad skipper: ${videoAdSkipperEnabled}, Video ad skip speed: ${VideoAdSkipSpeed}, Last URL: ${lastUrl}, Open last song: ${openLastSong}, Resume playback: ${resumePlayback}, Mini-player bounds: ${JSON.stringify(miniConfig.miniPlayerBounds)}, Main window bounds: ${JSON.stringify(mainWindowBounds)}, Mini-player theme: ${miniConfig.miniPlayerTheme}`,
     );
     return config;
   } catch (error) {
@@ -200,15 +172,11 @@ async function saveConfig() {
       lastUrl: lastUrl,
       openLastSong: openLastSong,
       resumePlayback: resumePlayback,
-      discordRpcEnabled: discordRpcEnabled,
       miniPlayerBounds: miniConfig.miniPlayerBounds,
       mainWindowBounds: mainWindowBounds,
       miniPlayerTheme: miniConfig.miniPlayerTheme,
       miniPlayerAlwaysOnTop: miniConfig.miniPlayerAlwaysOnTop,
       miniPlayerCustomTheme: miniConfig.miniPlayerCustomTheme,
-      listenAlongServerUrl: listenAlongServerUrl,
-      listenAlongHostName: listenAlongHostName,
-      listenAlongAutoHost: listenAlongAutoHost,
     };
 
     await fs.mkdir(path.dirname(CONFIG_FILE), { recursive: true });
@@ -221,92 +189,6 @@ async function saveConfig() {
 }
 
 // Load a specific language file
-
-// Listen Along IPC handlers
-ipcMain.handle("la:create-party", async (_e, { hostName }) => {
-  const name = normalizeName(hostName || listenAlongHostName);
-  if (name.length < 3) {
-    throw new Error("Display name must be at least 3 characters.");
-  }
-  const partyId = await createParty(
-    DEFAULT_SERVER_URL,
-    name,
-  );
-  return { partyId };
-});
-
-ipcMain.handle("la:join-party", async (_e, { partyId, guestName }) => {
-  const name = normalizeName(guestName || listenAlongHostName);
-  if (name.length < 3) {
-    throw new Error("Display name must be at least 3 characters.");
-  }
-  return await joinParty(
-    DEFAULT_SERVER_URL,
-    partyId,
-    name,
-  );
-});
-
-ipcMain.handle("la:close-party", async () => {
-  await closeParty();
-});
-
-ipcMain.handle("la:leave-party", async () => {
-  await leaveParty();
-});
-
-ipcMain.handle("la:get-state", () => getListenAlongState());
-
-ipcMain.handle("la:get-config", () => ({
-  serverUrl: DEFAULT_SERVER_URL,
-  hostName: listenAlongHostName,
-  autoHost: listenAlongAutoHost,
-}));
-
-ipcMain.on("la:save-config", (_e, { hostName, autoHost }) => {
-  if (hostName !== undefined) {
-    const name = normalizeName(hostName);
-    if (listenAlongHostName !== name) {
-      listenAlongHostName = name;
-    }
-  }
-  if (autoHost !== undefined) {
-    listenAlongAutoHost = !!autoHost && (listenAlongHostName.length >= 3);
-  }
-
-  require("./listen-along/listenAlong").setAutoHost(listenAlongAutoHost, listenAlongHostName);
-  saveConfig();
-});
-
-ipcMain.on("la:open-party-page", (_e, { partyId }) => {
-  const code = String(partyId || "").trim().toUpperCase();
-  if (!/^[A-Z0-9]{3,12}$/.test(code)) {
-    console.warn("Blocked opening party page with invalid party code");
-    return;
-  }
-  const url = DEFAULT_SERVER_URL.replace(/\/$/, "");
-  shell.openExternal(`${url}/party/${code}`).catch(console.error);
-});
-
-ipcMain.on("la:copy-text", (_e, text) => {
-  clipboard.writeText(String(text));
-});
-
-ipcMain.handle("la:read-clipboard", () => {
-  try {
-    const text = clipboard.readText();
-    return typeof text === "string" ? text.trim() : "";
-  } catch (e) {
-    return "";
-  }
-});
-
-// Push state change events to options view
-function pushListenAlongState(state) {
-  if (optionsView && !optionsView.webContents.isDestroyed()) {
-    optionsView.webContents.send("la:state-changed", state);
-  }
-}
 
 async function loadLanguage(lang) {
   // Try to load the language file from the 'locales' directory
@@ -620,7 +502,6 @@ ipcMain.handle("options:get-app-settings", () => {
     resumePlayback,
     minimizeToTray,
     openMiniPlayerOnMinimize: getOpenMiniPlayerOnMinimize(),
-    discordRpcEnabled,
   };
 });
 
@@ -632,11 +513,6 @@ ipcMain.on("options:save-app-settings", (event, s) => {
   if (typeof s.resumePlayback === "boolean") toggleResumeBehavior(s.resumePlayback);
   if (typeof s.minimizeToTray === "boolean") toggleTrayBehavior(s.minimizeToTray);
   if (typeof s.openMiniPlayerOnMinimize === "boolean") toggleMiniPlayerOnMinimize(s.openMiniPlayerOnMinimize);
-  if (typeof s.discordRpcEnabled === "boolean" && s.discordRpcEnabled !== discordRpcEnabled) {
-    discordRpcEnabled = s.discordRpcEnabled;
-    setDiscordRpcEnabled(discordRpcEnabled);
-    saveConfig();
-  }
 });
 
 ipcMain.handle("options:check-for-updates", async () => {
@@ -1081,18 +957,6 @@ async function createWindow() {
 
     if (!initialLoadDone) {
       initialLoadDone = true;
-      const playerHost = {
-        get webContents() { return ytView.webContents; },
-        isDestroyed: () => !ytView || ytView.webContents.isDestroyed(),
-        loadURL: (url) => ytView.webContents.loadURL(url),
-      };
-      initDiscordRpc(playerHost, discordRpcEnabled);
-      initListenAlong(playerHost, pushListenAlongState);
-      require("./listen-along/listenAlong").setAutoHost(listenAlongAutoHost, listenAlongHostName);
-      if (listenAlongAutoHost && listenAlongHostName && listenAlongHostName.trim().length >= 3) {
-        console.log(`[ListenAlong] Triggering auto-host on startup for "${listenAlongHostName}"...`);
-        require("./listen-along/listenAlong").triggerAutoHostOnStartup(listenAlongHostName);
-      }
       applyStartupPlayback(ytView.webContents, { openLastSong, resumePlayback, lastUrl });
     }
 

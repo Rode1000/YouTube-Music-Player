@@ -28,19 +28,6 @@ contextBridge.exposeInMainWorld('optionsAPI', {
   getMiniPlayerAlwaysOnTop: () => ipcRenderer.invoke('get-mini-player-always-on-top'),
   setMiniPlayerAlwaysOnTop: (v) => ipcRenderer.send('set-mini-player-always-on-top', v),
 
-  // Listen along
-  laCreateParty: (hostName) => ipcRenderer.invoke('la:create-party', { hostName }),
-  laJoinParty: (partyId, guestName) => ipcRenderer.invoke('la:join-party', { partyId, guestName }),
-  laCloseParty: () => ipcRenderer.invoke('la:close-party'),
-  laLeaveParty: () => ipcRenderer.invoke('la:leave-party'),
-  laGetState: () => ipcRenderer.invoke('la:get-state'),
-  laGetConfig: () => ipcRenderer.invoke('la:get-config'),
-  laSaveConfig: (cfg) => ipcRenderer.send('la:save-config', cfg),
-  laOpenPartyPage: (partyId) => ipcRenderer.send('la:open-party-page', { partyId }),
-  laCopyText: (t) => ipcRenderer.send('la:copy-text', t),
-  laReadClipboard: () => ipcRenderer.invoke('la:read-clipboard'),
-  onLaStateChange: (cb) => ipcRenderer.on('la:state-changed', (_e, s) => cb(s)),
-
   // About
   getAboutInfo: () => ipcRenderer.invoke('get-about-info'),
 
