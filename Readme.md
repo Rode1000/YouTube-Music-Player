@@ -1,3 +1,10 @@
+> [!WARNING]
+> **This repository is archived and no longer maintained.**
+> The project has been rebuilt from scratch as an independent project, **Lyrust**:
+> **https://github.com/Rode1000/lyrust**
+>
+> Este repositorio está archivado y ya no se mantiene. El proyecto se rehízo desde cero como **Lyrust**: https://github.com/Rode1000/lyrust
+
 # AurPlayer
 
 <div align="center">
@@ -23,17 +30,12 @@ A fast, clean, and feature-packed desktop client for **YouTube Music**.
 ## Features
 
 - **Modern Topbar & Navigation**: Sleek, minimalist topbar with a dedicated **Quit button** to safely exit the app regardless of tray minimization settings.
-- **Settings Dashboard**: Tabbed interface to easily configure playback behavior, network filters, mini player themes, and Listen Along rooms.
-- **Mini Player**: Compact, always-on-top mini player with seek bar, playback controls and **7 customizable themes**:
-  - *Midnight* — Deep OLED black
-  - *Blur* — Modern frosted glassmorphism
-  - *Crimson* — Rich red accent
-  - *Emerald* — Neon emerald green accent
-  - *Violet* — Violet accent
-  - *Nord* — Arctic cool blue accent
-  - *Amber* — Warm golden amber accent
-- **Listen Along (Beta)**: Synchronized real-time group listening with friends anywhere in the world via party codes, web view, and optional auto-hosting on startup. [Learn more](https://github.com/nubsuki/Aurplayer-sync-server) or check active parties at [aurplayer.nubsuki.xyz](https://aurplayer.nubsuki.xyz).
-- **Discord Rich Presence**: Displays your current song, artist, album art, and Listen Along sync status in your Discord profile.
+- **Settings Dashboard**: Tabbed interface to easily configure playback behavior, network filters and mini player themes.
+- **Mini Player**: Compact, always-on-top mini player with seek bar, playback controls and **4 themes**:
+  - *Dark* — Deep black
+  - *Blur* — Frosted glass over the album art
+  - *Light* — Light frosted glass
+  - *Custom* — Pick your own background, text and accent colors, opacity and blur strength in the built-in theme editor
 - **Filter Connection**: Network request filtering using customizable rule lists.
 - **Custom Filter Lists**: Add, remove, and toggle custom request filter lists with persistent configuration and 24-hour auto-updates.
 - **Auto-Continue Listening**: Automatically dismisses YouTube's "Still listening?" prompt to keep your music playing without interruption.
@@ -68,24 +70,6 @@ A fast, clean, and feature-packed desktop client for **YouTube Music**.
 
 <div align="center">
   <img src="assets/MiniPlayer.png" alt="Mini Player" width="310" />
-</div>
-
-### Discord Rich Presence
-
-<div align="center">
-  <img src="assets/ostatus.png" alt="Discord Status" width="260" />
-</div>
-
-### Listen Along (Beta)
-
-<div align="center">
-
-<img src="assets/listen along.png" alt="AurPlayer Desktop App" width="850" />
-
-| Hosting Room | Discord Presence |
-| :---: | :---: |
-| <img src="assets/hosting.png" alt="Listen Along Hosting" width="220" /> | <img src="assets/discordstatus.png" alt="Listen Along Discord Status" width="220" /> |
-
 </div>
 
 ---
