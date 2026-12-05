@@ -497,7 +497,7 @@ function registerMiniPlayerIpc() {
 
   ipcMain.on("set-mini-player-custom-theme", (event, theme) => {
     if (!theme || typeof theme !== "object") return;
-    miniPlayerCustomTheme = { ...DEFAULT_CUSTOM_THEME, ...theme };
+    miniPlayerCustomTheme = { ...DEFAULT_CUSTOM_THEME, ...miniPlayerCustomTheme, ...theme };
     if (typeof context.saveConfig === "function") {
       context.saveConfig();
     }
